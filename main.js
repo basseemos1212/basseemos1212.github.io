@@ -1,5 +1,6 @@
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const phone = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
   const html = document.documentElement;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
@@ -189,7 +190,17 @@
     // when Bassem drops media/N-name.mp4 in, the still becomes a scrubbed film
     const src = img && img.dataset.video;
     // the whole clip is loaded into memory first, so scrubbing can seek to any frame on any host
-    if (src) fetch(src).then(r => {
+    // phones: seeking a video on every touch-scroll stutters, so the film plays by itself while its scene is on screen
+    if (src && phone) {
+      const v = document.createElement('video');
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      Object.assign(v, { muted: true, playsInline: true, preload: 'auto', poster: img.src });
+      v.addEventListener('loadeddata', () => { img.replaceWith(v); end && end.remove(); }, { once: true });
+      v.addEventListener('error', () => {}, { once: true });
+      v.src = src; v.load();
+      new IntersectionObserver(([e]) => e.isIntersecting ? v.play().catch(() => {}) : v.pause(),
+        { rootMargin: '-25% 0px -25% 0px' }).observe(sec);
+    } else if (src) fetch(src).then(r => {
       if (!r.ok || !(r.headers.get('content-type') || '').includes('video')) return null;
       return r.blob();
     }).then(blob => {
